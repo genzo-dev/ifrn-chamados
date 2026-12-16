@@ -1,176 +1,113 @@
 package com.ifrn.chamados.ticket;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import com.ifrn.chamados.auth.AuthenticatedUser;
 import com.ifrn.chamados.category.Category;
 import com.ifrn.chamados.category.CategoryRepository;
 import com.ifrn.chamados.common.enums.Priority;
 import com.ifrn.chamados.common.enums.Status;
 import com.ifrn.chamados.common.enums.UserType;
-import com.ifrn.chamados.common.exception.BusinessRuleException;
 import com.ifrn.chamados.common.exception.InvalidStateException;
 import com.ifrn.chamados.common.utils.EntityFinder;
-import com.ifrn.chamados.interaction.Interaction;
 import com.ifrn.chamados.interaction.InteractionRepository;
-import com.ifrn.chamados.ticket.dto.TicketAssignDTO;
-import com.ifrn.chamados.ticket.dto.TicketCancelDTO;
 import com.ifrn.chamados.ticket.dto.TicketCreateDTO;
 import com.ifrn.chamados.ticket.dto.TicketDetailResponseDTO;
 import com.ifrn.chamados.ticket.dto.TicketResolveDTO;
+import com.ifrn.chamados.ticket.dto.TicketResponseDTO;
 import com.ifrn.chamados.users.Users;
-import com.ifrn.chamados.users.UsersRepository;
 
 import lombok.RequiredArgsConstructor;
 
-@Service 
-@RequiredArgsConstructor 
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class TicketService {
     private final TicketRepository ticketRepository;
-    private final UsersRepository usersRepository;
     private final CategoryRepository categoryRepository;
     private final InteractionRepository interactionRepository;
+    private final TicketMapper ticketMapper;
+    private final TicketAccess ticketAccess;
 
-    public Ticket create(TicketCreateDTO dto) {
-        Users requester = EntityFinder.findByIdOrThrow(usersRepository, dto.requesterId(), "Usuário solicitante");
-
-        if (requester.getUserType() != UserType.SOLICITANTE) {
-            throw new BusinessRuleException(
-                "Apenas usuários do tipo SOLICITANTE podem abrir chamados.");
-        }
-
-        Category category = EntityFinder.findByIdOrThrow(categoryRepository, dto.categoryId(), "Categoria");
-
-        Ticket ticket = new Ticket();
-        ticket.setTitle(dto.title());
-        ticket.setDescription(dto.description());
-        ticket.setLocation(dto.location());
+    @PreAuthorize("hasRole('SOLICITANTE')")
+    @Transactional
+    public TicketResponseDTO create(TicketCreateDTO request) {
+        Users requester = ticketAccess.lockActor(AuthenticatedUser.current());
+        Category category = EntityFinder.findByIdOrThrow(categoryRepository, request.categoryId(), "Categoria");
+        Ticket ticket = ticketMapper.toEntity(request);
         ticket.setRequester(requester);
         ticket.setCategory(category);
-        
         ticket.setStatus(Status.ABERTO);
         ticket.setOpeningDate(LocalDateTime.now());
-        ticket.setPriority(dto.priority() != null ? dto.priority() : Priority.MEDIA);
-
-        return ticketRepository.save(ticket);
+        if (ticket.getPriority() == null) {
+            ticket.setPriority(Priority.MEDIA);
+        }
+        return ticketMapper.toResponse(ticketRepository.save(ticket));
     }
 
-    public Page<Ticket> findAllFiltered(
-            Status status,
-            Priority priority,
-            Long departmentId,
-            Long categoryId,
-            Long requesterId,
-            Long technicianId,
-            LocalDateTime dataInicio,
-            LocalDateTime dataFim,
-            Pageable pageable) {
+    public Page<TicketResponseDTO> findAllFiltered(Status status, Priority priority, Long departmentId, Long categoryId,
+            Long requesterId, Long technicianId, LocalDateTime start, LocalDateTime end, Pageable pageable) {
+        AuthenticatedUser actor = AuthenticatedUser.current();
+        Long allowedRequester = actor.role() == UserType.SOLICITANTE ? actor.id() : null;
+        Long allowedDepartment = actor.role() == UserType.TECNICO ? actor.departmentId() : null;
+        if (actor.role() == UserType.TECNICO && allowedDepartment == null) {
+            throw new AccessDeniedException("O técnico precisa estar vinculado a um setor.");
+        }
 
-        return ticketRepository.findWithFilters(
-            status,
-            priority,
-            departmentId,
-            categoryId,
-            requesterId,
-            technicianId,
-            dataInicio,
-            dataFim,
-            pageable
-        );
+        return ticketRepository.findWithFilters(status, priority, departmentId, categoryId, requesterId, technicianId,
+                allowedRequester, allowedDepartment, start, end, pageable).map(ticketMapper::toResponse);
     }
 
+    @PreAuthorize("hasRole('SOLICITANTE')")
     public TicketDetailResponseDTO findById(Long id) {
         Ticket ticket = EntityFinder.findByIdOrThrow(ticketRepository, id, "Chamado");
-
-        List<Interaction> interactions = interactionRepository.findByTicketId(id);
-
-        return TicketDetailResponseDTO.fromEntity(ticket, interactions);
+        ticketAccess.requireRequester(ticket, AuthenticatedUser.current().id());
+        return ticketMapper.toDetail(ticket, interactionRepository.findByTicketIdOrderByDateTimeAscIdAsc(id));
     }
 
-    public Page<Ticket> findByUserIdAndStatus(Long userId, Status status, Pageable pageable) {
-        EntityFinder.findByIdOrThrow(usersRepository, userId, "Usuário");
-
-        return ticketRepository.findByUserIdAndStatus(userId, status, pageable);
-    }
-
-    public Ticket assignTicket(Long ticketId, TicketAssignDTO dto) {
-        Ticket ticket = EntityFinder.findByIdOrThrow(ticketRepository, ticketId, "Chamado");
-
+    @PreAuthorize("hasRole('TECNICO')")
+    @Transactional
+    public TicketResponseDTO assignTicket(Long id) {
+        TicketAccess.LockedTicket access = ticketAccess.lockForMutation(id);
+        Ticket ticket = access.ticket();
         if (ticket.getStatus() != Status.ABERTO) {
-            throw new InvalidStateException(
-                "Apenas chamados com status ABERTO podem ser assumidos.");
+            throw new InvalidStateException("Apenas chamados ABERTO podem ser assumidos.");
         }
-
-        Users technician = EntityFinder.findByIdOrThrow(usersRepository, dto.technicianId(), "Técnico");
-
-        if (technician.getUserType() != UserType.TECNICO) {
-            throw new BusinessRuleException(
-                "O usuário informado não é um técnico.");
-        }
-
-        Long categoryDepartmentId = ticket.getCategory().getDepartment().getId();
-        boolean belongsToDepartment = technician.getDepartment() != null 
-                && technician.getDepartment().getId().equals(categoryDepartmentId);
-
-        if (!belongsToDepartment) {
-            throw new BusinessRuleException(
-                "O técnico não pertence ao setor responsável pela categoria deste chamado.");
-        }
-
-        ticket.setTechnician(technician);
-        ticket.setStatus(Status.EM_ANDAMENTO);
-
-        return ticketRepository.save(ticket);
+        ticket.setTechnician(access.actor());
+        ticket.setStatus(Status.EM_ATENDIMENTO);
+        return ticketMapper.toResponse(ticket);
     }
 
-    public Ticket resolveTicket(Long ticketId, TicketResolveDTO dto) {
-        Ticket ticket = EntityFinder.findByIdOrThrow(ticketRepository, ticketId, "Chamado");
-
-        if (ticket.getStatus() == Status.RESOLVIDO || ticket.getStatus() == Status.CANCELADO) {
-            throw new InvalidStateException(
-                "Não é possível alterar chamados já resolvidos ou cancelados.");
+    @PreAuthorize("hasRole('TECNICO')")
+    @Transactional
+    public TicketResponseDTO resolveTicket(Long id, TicketResolveDTO request) {
+        TicketAccess.LockedTicket access = ticketAccess.lockForMutation(id);
+        Ticket ticket = access.ticket();
+        if (ticket.getStatus() != Status.EM_ATENDIMENTO) {
+            throw new InvalidStateException("Apenas chamados EM_ATENDIMENTO podem ser resolvidos.");
         }
-
-        if (ticket.getStatus() != Status.EM_ANDAMENTO) {
-            throw new InvalidStateException(
-                "Apenas chamados com status EM_ANDAMENTO podem ser resolvidos.");
-        }
-
-        Users technician = EntityFinder.findByIdOrThrow(usersRepository, dto.technicianId(), "Técnico");
-
-        if (ticket.getTechnician() == null || !ticket.getTechnician().getId().equals(technician.getId())) {
-            throw new BusinessRuleException(
-                "Apenas o técnico responsável por este chamado pode resolvê-lo.");
-        }
-
-        ticket.setSolution(dto.solution());
+        ticketAccess.requireAssignedTechnician(ticket, access.actor());
+        ticket.setSolution(request.solution());
         ticket.setClosingDate(LocalDateTime.now());
         ticket.setStatus(Status.RESOLVIDO);
-
-        return ticketRepository.save(ticket);
+        return ticketMapper.toResponse(ticket);
     }
 
-    public Ticket cancelTicket(Long ticketId, TicketCancelDTO dto) {
-        Ticket ticket = EntityFinder.findByIdOrThrow(ticketRepository, ticketId, "Chamado");
-
+    @PreAuthorize("hasRole('SOLICITANTE')")
+    @Transactional
+    public TicketResponseDTO cancelTicket(Long id) {
+        Ticket ticket = ticketAccess.lockForMutation(id).ticket();
         if (ticket.getStatus() != Status.ABERTO) {
-            throw new InvalidStateException(
-                "Apenas chamados com status ABERTO podem ser cancelados.");
+            throw new InvalidStateException("Apenas chamados ABERTO podem ser cancelados.");
         }
-
-        Users requester = EntityFinder.findByIdOrThrow(usersRepository, dto.requesterId(), "Solicitante");
-
-        if (!ticket.getRequester().getId().equals(requester.getId())) {
-            throw new BusinessRuleException(
-                "Apenas o próprio solicitante pode cancelar o chamado.");
-        }
-
         ticket.setStatus(Status.CANCELADO);
-
-        return ticketRepository.save(ticket);
+        return ticketMapper.toResponse(ticket);
     }
 }
