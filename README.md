@@ -1,17 +1,6 @@
-# Projeto API REST — Sistema de Chamados do IFRN
+# Sistema de Chamados do IFRN — API REST v2
 
 API REST desenvolvida com Spring Boot para o gerenciamento e centralização de chamados de suporte do IFRN (Campus Pau dos Ferros). O sistema permite que solicitantes abram chamados de suporte, acompanhem interações e que técnicos dos setores responsáveis assumam, registrem andamento e encerrem os atendimentos.
-
-## Stack
-
-| Ferramenta                                          | Versão             |
-| --------------------------------------------------- | ------------------ |
-| [Java](https://docs.oracle.com/en/java/)            | 21                 |
-| [Spring Boot](https://spring.io/)                   | 4.1.1              |
-| [PostgreSQL](https://www.postgresql.org/docs/17/)   | 17 (imagem Docker) |
-| [Flyway](https://documentation.red-gate.com/flyway) | 12.4.0             |
-| [Lombok](https://projectlombok.org/)                | —                  |
-| [Docker/DockerCompose](https://docs.docker.com/)    | —                  |
 
 ## Como Executar
 
@@ -36,199 +25,177 @@ make run-dev
 
 #### 3. Acesse a API
 
-A API estará disponível e pronta para receber requisições em:
+A documentação da API estará disponívelem:
 
 - `http://localhost:8080`
 
-Além disso, a documentação de endpoints via Swagger está disponível em:
-
-- `http://localhost:8080/docs`
-
 ### Scripts
 
-| Comando             | Descrição                                                      |
-| ------------------- | -------------------------------------------------------------- |
-| `make run-dev`      | Inicia servidor de desenvolvimento                             |
-| `make run-test`     | Inicia servidor de testes                                      |
-| `make down-dev`     | Derruba os containers de desenvolvimento sem limpar os volumes |
-| `make down-dev-vol` | Derruba os containers de desenvolvimento e limpa os volumes    |
-| `make down-test`    | Derruba os containers de testes                                |
+| Comando                                         | Descrição                                                      |
+| ----------------------------------------------- | -------------------------------------------------------------- |
+| `make run-dev`                                  | Inicia servidor de desenvolvimento                             |
+| `make run-dev-build`                            | Inicia servidor de desenvolvimento forçando sua construção     |
+| `make run-test`                                 | Inicia servidor de testes                                      |
+| `make down-dev`                                 | Derruba os containers de desenvolvimento sem limpar os volumes |
+| `make down-dev-vol`                             | Derruba os containers de desenvolvimento e limpa os volumes    |
+| `make down-test`                                | Derruba os containers de testes                                |
+| `make provision-legacy-requester EMAIL=<email>` | Adicionar senha para usuários antigos sem senha                |
+
+## Tecnologias utilizadas
+
+| Tecnologia                               | Versão no projeto       | Uso                                                               |
+| ---------------------------------------- | ----------------------- | ----------------------------------------------------------------- |
+| Java / Eclipse Temurin                   | 21                      | Linguagem e ambiente de execução da API                           |
+| Spring Boot                              | 4.1.1                   | Configuração, inicialização e empacotamento da aplicação          |
+| Spring Web MVC                           | 7.0.9                   | Endpoints REST e processamento das requisições HTTP               |
+| Spring Security                          | 7.1.1                   | Autenticação com JWT, autorização por perfil e BCrypt para senhas |
+| Spring Data JPA                          | 4.1.1                   | Repositórios, consultas e paginação                               |
+| Hibernate ORM                            | 7.4.5.Final             | Mapeamento das entidades Java para o banco                        |
+| Jakarta Validation / Hibernate Validator | 3.1.1 / 9.1.3.Final     | Validação dos dados recebidos nos DTOs                            |
+| PostgreSQL                               | 17                      | Banco de dados relacional, usando a imagem postgres:17            |
+| Driver PostgreSQL JDBC                   | 42.7.13                 | Conexão entre a aplicação Java e o PostgreSQL                     |
+| Flyway                                   | 12.4.0                  | Migrações versionadas do banco de dados                           |
+| MapStruct                                | 1.6.3                   | Geração de mapeadores entre entidades e DTOs                      |
+| Lombok                                   | 1.18.46                 | Geração de getters, setters e construtores                        |
+| lombok-mapstruct-binding                 | 0.2.0                   | Integração dos processadores do Lombok e do MapStruct             |
+| Springdoc OpenAPI                        | 3.1.0                   | Geração da especificação OpenAPI a partir dos endpoints           |
+| Swagger UI                               | 5.32.11                 | Documentação interativa e execução de requisições no navegador    |
+| Maven / Maven Wrapper                    | 3.10.0 / 3.3.4          | Build e gerenciamento de dependências                             |
+| Docker / Docker Compose                  | Sem versão fixada       | Execução da API e do PostgreSQL em contêineres                    |
+| Insomnia                                 | Coleção v5, esquema 5.1 | Requisições e roteiro de testes manuais                           |
 
 ## Estrutura de Pastas
 
 ```bash
 .
-├── .envs
-│   ├── .env.dev.example              # Template das variáveis de desenvolvimento
-│   ├── .env.dev                      # Variáveis locais de desenvolvimento (não versionado)
-│   ├── .env.test.example             # Template das variáveis de teste
-│   └── .env.test                     # Variáveis locais de teste (não versionado)
-├── .mvn
-│   └── wrapper
-│       └── maven-wrapper.properties  # Configuração do Maven Wrapper
-├── Dockerfile                        # Build multi-stage: development, test, build e production
-├── docs
-│   ├── API.md                        # Contrato REST: rotas, códigos HTTP e regras de negócio
-│   └── insomnia
-│       └── chamados.insomnia.yaml    # Coleção Insomnia v5 com ambiente e scripts
-├── infra
-│   ├── docker-compose.yml            # Serviços base: backend Spring Boot + PostgreSQL 17
-│   ├── docker-compose.dev.yml        # Overlay de desenvolvimento (hot reload e volume persistente)
-│   └── docker-compose.test.yml       # Overlay de testes (banco efêmero em tmpfs)
-├── INSOMNIA.md                       # Guia de importação e uso da coleção do Insomnia
-├── Makefile                          # Atalhos para orquestrar os ambientes Docker
-├── mvnw
-├── mvnw.cmd
-├── pom.xml                           # Dependências, versão do Java e plugins de build
+├── .envs/
+│   ├── .env.dev.example                 # Modelo das variáveis de desenvolvimento
+│   ├── .env.dev                         # Configuração local de desenvolvimento (ignorada pelo Git)
+│   ├── .env.test.example                # Modelo das variáveis de teste
+│   └── .env.test                        # Configuração local de teste (ignorada pelo Git)
+├── .mvn/
+│   └── wrapper/
+│       └── maven-wrapper.properties     # Configuração do Maven Wrapper
+├── .dockerignore                        # Arquivos excluídos do contexto de build do Docker
+├── .gitattributes
+├── .gitignore
+├── Dockerfile                           # Build em estágios para desenvolvimento, testes e produção
+├── docs/
+│   ├── API.md                           # Contrato REST, permissões e respostas HTTP
+│   └── insomnia/
+│       └── chamados.insomnia.yaml       # Coleção de requisições, variáveis e scripts do Insomnia
+├── infra/
+│   ├── docker-compose.yml               # Configuração base da API e do PostgreSQL 17
+│   ├── docker-compose.dev.yml           # Desenvolvimento com código montado e banco persistente
+│   └── docker-compose.test.yml          # Ambiente de testes com banco em tmpfs
+├── INSOMNIA.md                          # Roteiro de testes manuais no Insomnia
+├── Makefile                             # Atalhos do Compose e do provisionamento legado
+├── mvnw                                 # Maven Wrapper para Linux e macOS
+├── mvnw.cmd                             # Maven Wrapper para Windows
+├── pom.xml                              # Dependências e configuração do build Maven
 ├── README.md
-├── src
-│   ├── main
-│   │   ├── java
-│   │   │   └── com
-│   │   │       └── ifrn
-│   │   │           └── chamados
-│   │   │               ├── category              # Feature: categorias vinculadas a setores
-│   │   │               │   ├── CategoryController.java   # Endpoints HTTP da feature
-│   │   │               │   ├── Category.java             # Entidade JPA
-│   │   │               │   ├── CategoryRepository.java   # Consultas e persistência
-│   │   │               │   ├── CategoryService.java      # Regras de negócio
-│   │   │               │   └── dto
-│   │   │               │       ├── CategoryCreateDTO.java
-│   │   │               │       ├── CategoryResponseDTO.java
-│   │   │               │       └── CategoryUpdateDTO.java
-│   │   │               ├── ChamadosApplication.java      # Bootstrap da aplicação Spring Boot
-│   │   │               ├── common                        # Artefatos transversais, sem regra de domínio
-│   │   │               │   ├── enums
-│   │   │               │   │   ├── Priority.java         # Prioridade do chamado
-│   │   │               │   │   ├── Status.java           # Ciclo de vida do chamado
-│   │   │               │   │   └── UserType.java         # Perfil do usuário
-│   │   │               │   └── utils
-│   │   │               │       └── EntityFinder.java     # Busca genérica com 404 padronizado
-│   │   │               ├── config
-│   │   │               │   └── SwaggerConfig.java        # Metadados OpenAPI/Swagger
-│   │   │               ├── department            # Feature: setores responsáveis
-│   │   │               │   ├── DepartmentController.java
-│   │   │               │   ├── Department.java
-│   │   │               │   ├── DepartmentRepository.java
-│   │   │               │   ├── DepartmentService.java
-│   │   │               │   └── dto
-│   │   │               │       ├── DepartmentRequestDTO.java
-│   │   │               │       ├── DepartmentResponseDTO.java
-│   │   │               │       └── DepartmentUpdateDTO.java
-│   │   │               ├── interaction           # Feature: histórico de mensagens do chamado
-│   │   │               │   ├── dto
-│   │   │               │   │   ├── InteractionCreateDTO.java
-│   │   │               │   │   └── InteractionResponseDTO.java
-│   │   │               │   ├── InteractionController.java
-│   │   │               │   ├── Interaction.java
-│   │   │               │   ├── InteractionRepository.java
-│   │   │               │   └── InteractionService.java
-│   │   │               ├── ticket                # Feature: núcleo do domínio de chamados
-│   │   │               │   ├── dto
-│   │   │               │   │   ├── TicketAssignDTO.java
-│   │   │               │   │   ├── TicketCancelDTO.java
-│   │   │               │   │   ├── TicketCreateDTO.java
-│   │   │               │   │   ├── TicketDetailResponseDTO.java
-│   │   │               │   │   ├── TicketResolveDTO.java
-│   │   │               │   │   └── TicketResponseDTO.java
-│   │   │               │   ├── TicketController.java
-│   │   │               │   ├── Ticket.java
-│   │   │               │   ├── TicketRepository.java
-│   │   │               │   └── TicketService.java
-│   │   │               └── users                 # Feature: usuários (solicitantes e técnicos)
-│   │   │                   ├── dto
-│   │   │                   │   ├── UserCreateDTO.java
-│   │   │                   │   ├── UserResponseDTO.java
-│   │   │                   │   └── UserUpdateDTO.java
-│   │   │                   ├── UsersController.java
-│   │   │                   ├── Users.java
-│   │   │                   ├── UsersRepository.java
-│   │   │                   └── UsersService.java
-│   │   └── resources
-│   │       ├── application.properties            # Configuração externalizada via variáveis de ambiente
-│   │       ├── db
-│   │       │   └── migration
-│   │       │       ├── V1__create_tables.sql     # Schema inicial versionado
-│   │       │       └── V2__insert_initial_data.sql # Seed de setores, categorias e usuários
-│   │       ├── static
-│   │       └── templates
-│   └── test
-│       └── java
-│           └── com
-│               └── ifrn
-│                   └── chamados
-│                       └── ChamadosApplicationTests.java # Teste de carregamento do contexto
+└── src/
+    ├── main/
+    │   ├── java/com/ifrn/chamados/
+    │   │   ├── ChamadosApplication.java  # Inicialização da API e do modo de provisionamento
+    │   │   ├── auth/                     # Cadastro, login, JWT e segurança HTTP
+    │   │   │   ├── AccountDetailsService.java  # Busca a conta pelo e-mail
+    │   │   │   ├── AuthController.java         # Rotas públicas de cadastro e login
+    │   │   │   ├── AuthService.java            # Autentica credenciais e solicita a emissão do JWT
+    │   │   │   ├── AuthenticatedUser.java      # Identidade usada pelos serviços na requisição
+    │   │   │   ├── JwtService.java              # Emissão e validação dos tokens JWT
+    │   │   │   ├── Passwords.java               # Validação e hash BCrypt das senhas
+    │   │   │   ├── SecurityConfig.java          # Filtro Bearer e permissões por rota
+    │   │   │   ├── SecurityErrors.java          # Respostas HTTP 401 e 403 do filtro
+    │   │   │   └── dto/
+    │   │   │       ├── LoginRequest.java
+    │   │   │       ├── LoginResponse.java
+    │   │   │       └── RegisterRequest.java
+    │   │   ├── category/                 # Categorias vinculadas aos setores
+    │   │   │   ├── Category.java
+    │   │   │   ├── CategoryController.java
+    │   │   │   ├── CategoryMapper.java
+    │   │   │   ├── CategoryRepository.java
+    │   │   │   ├── CategoryService.java
+    │   │   │   └── dto/
+    │   │   │       ├── CategoryCreateDTO.java
+    │   │   │       ├── CategoryResponseDTO.java
+    │   │   │       └── CategoryUpdateDTO.java
+    │   │   ├── common/                   # Tipos e utilitários compartilhados
+    │   │   │   ├── enums/
+    │   │   │   │   ├── Priority.java
+    │   │   │   │   ├── Status.java
+    │   │   │   │   └── UserType.java
+    │   │   │   ├── exception/            # Exceções e respostas no formato ProblemDetail
+    │   │   │   │   ├── ApiErrorCode.java
+    │   │   │   │   ├── ApiException.java
+    │   │   │   │   ├── ApiProblems.java
+    │   │   │   │   ├── BadRequestException.java
+    │   │   │   │   ├── BusinessRuleException.java
+    │   │   │   │   ├── DuplicateResourceException.java
+    │   │   │   │   ├── GlobalExceptionHandler.java
+    │   │   │   │   ├── InvalidStateException.java
+    │   │   │   │   ├── ResourceInUseException.java
+    │   │   │   │   └── ResourceNotFoundException.java
+    │   │   │   └── utils/
+    │   │   │       └── EntityFinder.java  # Busca de entidades com tratamento de recurso inexistente
+    │   │   ├── config/
+    │   │   │   ├── HealthController.java  # Rota de verificação da API
+    │   │   │   └── SwaggerConfig.java     # Metadados OpenAPI e esquema de autenticação Bearer
+    │   │   ├── department/               # Setores responsáveis pelo atendimento
+    │   │   │   ├── Department.java
+    │   │   │   ├── DepartmentController.java
+    │   │   │   ├── DepartmentMapper.java
+    │   │   │   ├── DepartmentRepository.java
+    │   │   │   ├── DepartmentService.java
+    │   │   │   └── dto/
+    │   │   │       ├── DepartmentRequestDTO.java
+    │   │   │       ├── DepartmentResponseDTO.java
+    │   │   │       └── DepartmentUpdateDTO.java
+    │   │   ├── interaction/              # Histórico de mensagens dos chamados
+    │   │   │   ├── Interaction.java
+    │   │   │   ├── InteractionController.java
+    │   │   │   ├── InteractionMapper.java
+    │   │   │   ├── InteractionRepository.java
+    │   │   │   ├── InteractionService.java
+    │   │   │   └── dto/
+    │   │   │       ├── InteractionCreateDTO.java
+    │   │   │       └── InteractionResponseDTO.java
+    │   │   ├── ticket/                   # Abertura, atribuição, resolução e cancelamento de chamados
+    │   │   │   ├── Ticket.java
+    │   │   │   ├── TicketAccess.java       # Verificações de dono, setor e técnico responsável
+    │   │   │   ├── TicketController.java
+    │   │   │   ├── TicketMapper.java
+    │   │   │   ├── TicketRepository.java   # Consultas paginadas e bloqueios transacionais
+    │   │   │   ├── TicketService.java
+    │   │   │   └── dto/
+    │   │   │       ├── TicketCreateDTO.java
+    │   │   │       ├── TicketDetailResponseDTO.java
+    │   │   │       ├── TicketResolveDTO.java
+    │   │   │       └── TicketResponseDTO.java
+    │   │   └── users/                    # Contas de ADMIN, SOLICITANTE e TECNICO
+    │   │       ├── AdminSeed.java                 # Criação da conta administrativa inicial
+    │   │       ├── LegacyRequesterProvision.java # Definição de senha para solicitantes legados
+    │   │       ├── UserMapper.java
+    │   │       ├── Users.java
+    │   │       ├── UsersController.java           # Gerenciamento administrativo de técnicos
+    │   │       ├── UsersRepository.java
+    │   │       ├── UsersService.java
+    │   │       └── dto/
+    │   │           ├── UserCreateDTO.java
+    │   │           ├── UserResponseDTO.java
+    │   │           └── UserUpdateDTO.java
+    │   └── resources/
+    │       ├── application.properties    # Configuração do Spring, JPA e Swagger
+    │       └── db/
+    │           └── migration/
+    │               ├── V1__create_tables.sql                      # Esquema inicial
+    │               ├── V2__insert_initial_data.sql                # Dados iniciais
+    │               └── V3__authentication_and_ticket_workflow.sql # Autenticação e migração dos chamados
+    └── test/
+        └── java/com/ifrn/chamados/
+            └── ChamadosApplicationTests.java # Testes de integração da API
 ```
-
-### Observação
-
-A estrutura adota **package by feature** (organização por funcionalidade) em vez de **package by layer** (organização por camada técnica). Cada pacote de domínio — `category`, `department`, `interaction`, `ticket` e `users` — é um módulo coeso que reúne entidade JPA, repositório, serviço, controlador e DTOs. O limite do pacote coincide com o limite da funcionalidade, o que reduz o acoplamento acidental e torna a evolução localizada: uma mudança em chamados tende a permanecer em `ticket/`, sem espalhar arquivos por diretórios globais de `controllers`, `services` e `repositories`.
-
-Essa abordagem favorece:
-
-- **Coesão e encapsulamento**: persistência, validação e transporte de uma feature ficam próximos.
-- **Baixo acoplamento**: dependências entre features passam por contratos explícitos, não por vizinhança de pastas.
-- **Navegabilidade**: o código é localizado pelo domínio, não pela tecnologia.
-- **Escalabilidade do time**: features podem evoluir em paralelo com menor risco de conflito.
-- **Testabilidade**: o escopo de cada módulo é claro, facilitando testes unitários e de integração por funcionalidade.
-
-O pacote `common` é reservado a artefatos verdadeiramente transversais e sem regra de negócio específica (enums compartilhados e utilitários genéricos, como `EntityFinder`). Já `config` concentra infraestrutura de aplicação, como a configuração do OpenAPI/Swagger. Essa separação mantém o domínio explícito e evita que detalhes técnicos contaminem as features.
-
-Em `resources/db/migration`, as migrations Flyway mantêm o schema versionado e auditável, enquanto `application.properties` externaliza a configuração por ambiente.
-
-## Endpoints e Exemplos de Requisição
-
-### 1. `/department`
-
-| Rota                        | Método HTTP | Sucesso | Erros        | Funcionalidade                       |
-| --------------------------- | ----------- | ------- | ------------ | ------------------------------------ |
-| `/department`               | `POST`      | `201`   | `400`        | Criar setor                          |
-| `/department`               | `GET`       | `200`   | —            | Listar setores                       |
-| `/department/{id}`          | `GET`       | `200`   | `404`        | Buscar um único setor                |
-| `/department/{id}`          | `PUT`       | `200`   | `404`        | Atualizar setor                      |
-| `/department/{id}`          | `DELETE`    | `200`   | `404`, `409` | Deletar setor                        |
-| `/department/{id}/category` | `GET`       | `200`   | `404`        | Listar categorias de um departamento |
-
-### 2. `/category`
-
-| Rota             | Método HTTP | Sucesso | Erros        | Funcionalidade             |
-| ---------------- | ----------- | ------- | ------------ | -------------------------- |
-| `/category`      | `POST`      | `201`   | `400`, `404` | Criar categoria            |
-| `/category`      | `GET`       | `200`   | —            | Listar categorias          |
-| `/category/{id}` | `GET`       | `200`   | `404`        | Buscar uma única categoria |
-| `/category/{id}` | `PUT`       | `200`   | `404`        | Atualizar categoria        |
-| `/category/{id}` | `DELETE`    | `200`   | `404`, `409` | Deletar categoria          |
-
-### 3. `/user`
-
-| Rota                | Método HTTP | Sucesso | Erros        | Funcionalidade                                                    |
-| ------------------- | ----------- | ------- | ------------ | ----------------------------------------------------------------- |
-| `/user`             | `POST`      | `201`   | `400`, `409` | Cadastrar usuário                                                 |
-| `/user`             | `GET`       | `200`   | —            | Listar usuários                                                   |
-| `/user/{id}`        | `GET`       | `200`   | `404`        | Buscar um único usuário                                           |
-| `/user/{id}`        | `PUT`       | `200`   | `404`, `409` | Atualizar usuário                                                 |
-| `/user/{id}/ticket` | `GET`       | `200`   | `404`        | Listar chamados associados ao usuário como solicitante ou técnico |
-
-### 4. Ticket
-
-| Rota                   | Método HTTP | Sucesso | Erros               | Funcionalidade                                   |
-| ---------------------- | ----------- | ------- | ------------------- | ------------------------------------------------ |
-| `/ticket`              | `POST`      | `201`   | `400`, `404`        | Abrir novo chamado                               |
-| `/ticket`              | `GET`       | `200`   | —                   | Listar chamados                                  |
-| `/ticket/{id}`         | `GET`       | `200`   | `404`               | Buscar um único chamado                          |
-| `/ticket/{id}/assign`  | `PATCH`     | `200`   | `404`, `409`        | Técnico assume chamado                           |
-| `/ticket/{id}/resolve` | `PATCH`     | `200`   | `400`, `404`, `409` | Técnico resolve chamado fornececendo uma solução |
-| `/ticket/{id}/cancel`  | `PATCH`     | `200`   | `404`, `409`        | Solicitante cancela o chamado aberto             |
-
-### 5. Interaction
-
-| Rota                       | Método HTTP | Sucesso | Erros               | Funcionalidade                                |
-| -------------------------- | ----------- | ------- | ------------------- | --------------------------------------------- |
-| `/ticket/{id}/interaction` | `POST`      | `201`   | `400`, `404`, `409` | Adicionar uma mensagem/interação no histórico |
-
-> [!NOTE]
->
-> Para mais detalhes acesse [a documentação da API](/docs/API.md).
 
 ## Estudo e Controle de Versão do Banco de Dados com Flyway
 
@@ -276,11 +243,9 @@ Em ambientes profissionais e de produção, adota-se o bloqueio de criação aut
 
 ## Documentação
 
-| Documento                                                      | Descrição                                                             |
-| -------------------------------------------------------------- | --------------------------------------------------------------------- |
-| [API.md](docs/API.md)                                          | Tabelas de endpoints com suas respectivas funções e regras de negócio |
-| [INSOMNIA.md](INSOMNIA.md)                                     | Guia de importação e uso da coleção do Insomnia                       |
-| [chamados.insomnia.yaml](docs/insomnia/chamados.insomnia.yaml) | Coleção Insomnia v5 com ambiente, scripts e casos de erro             |
+- [Contrato REST da API v2](docs/API.md)
+- [Roteiro de testes manuais no Insomnia](INSOMNIA.md)
+- [Coleção de requisições do Insomnia](docs/insomnia/chamados.insomnia.yaml)
 
 ## Autor
 

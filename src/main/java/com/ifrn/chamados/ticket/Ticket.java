@@ -33,15 +33,20 @@ public class Ticket {
     private LocalDateTime closingDate;
     private String solution;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "requester_id", nullable = false)
     private Users requester;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "technician_id") 
     private Users technician;
+
+    public void returnToQueue() {
+        technician = null;
+        status = Status.ABERTO;
+    }
 }

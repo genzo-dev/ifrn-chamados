@@ -1,6 +1,8 @@
 package com.ifrn.chamados.common.exception;
 
 public enum ApiErrorCode {
+    UNAUTHORIZED(401, "Autenticação necessária"),
+    FORBIDDEN(403, "Acesso negado"),
     RESOURCE_NOT_FOUND(404, "Recurso não encontrado"),
     INVALID_REQUEST(400, "Requisição inválida"),
     VALIDATION_ERROR(400, "Erro de validação"),

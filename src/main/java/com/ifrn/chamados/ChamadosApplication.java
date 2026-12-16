@@ -1,29 +1,22 @@
 package com.ifrn.chamados;
 
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RestController;
 
 @SpringBootApplication
-@RestController 
 public class ChamadosApplication {
 
-    private final String envActive;
+    public static void main(String[] args) {
+        SpringApplication application = new SpringApplication(ChamadosApplication.class);
+        if (new DefaultApplicationArguments(args).containsOption("provision-legacy-requester")) {
+            application.setWebApplicationType(WebApplicationType.NONE);
+            application.setAdditionalProfiles("legacy-requester");
+            SpringApplication.exit(application.run(args));
+            return;
+        }
 
-    public ChamadosApplication(
-            @Value("${app.environment}") String envActive) {
-        this.envActive = envActive;
+        application.run(args);
     }
-
-    @GetMapping("/")
-    public String home() {
-        return "API de Chamados está funcionando! Ambiente: " + envActive;
-    }
-
-	public static void main(String[] args) {
-		SpringApplication.run(ChamadosApplication.class, args);
-	}
-
 }

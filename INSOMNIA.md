@@ -1,239 +1,48 @@
-# Coleção do Insomnia — Sistema de Chamados IFRN
+# Testes manuais no Insomnia — Sistema de Chamados v2
 
-A coleção está versionada em um único arquivo:
+## Preparação
 
-```text
-docs/insomnia/chamados.insomnia.yaml
-```
+1. Configure a chave JWT e a senha inicial do ADMIN conforme o README. Execute `make run-dev` e aguarde a inicialização da API e do PostgreSQL. [Instruções de execução](README.md#subir-a-api-e-o-banco)
+2. Importe a coleção v2 no Insomnia e selecione `Base Environment`. [Coleção de requisições](docs/insomnia/chamados.insomnia.yaml)
+3. Preencha `admin_password` com o valor de `ADMIN_SEED_PASSWORD` e `test_password` com uma senha local para as quatro contas de teste. Se tiver mudado o endereço, ajuste `base_url` e `admin_email`. Para repetir em um banco já usado, escolha outro `run_id` de seis dígitos antes de começar.
+4. Em um banco recém-criado, o setor A é COTIC (ID 1) e a categoria A é Internet/Wi-Fi (ID 1). O setor B é MANUT (ID 2) e a categoria B é Ar-condicionado (ID 3). Se estiver usando outro catálogo, consulte os IDs como ADMIN na pasta **02 - Catálogo ADMIN** e ajuste `department_a`, `department_b`, `category_a` e `category_b`.
 
-Formato: **Insomnia v5 YAML** (`collection.insomnia.rest/5.0`, schema `5.1`).
+Envie as requisições na ordem das pastas. Os scripts conferem os códigos HTTP e guardam tokens e IDs das respostas bem-sucedidas no ambiente. Os tokens são usados como Bearer nas requisições seguintes. Se um token expirar, repita o login da conta correspondente.
 
-O arquivo contém:
+## 01 - Autenticação
 
-- A coleção completa, organizada em pastas.
-- O ambiente `Base Environment`.
-- Os bodies, path variables e query params.
-- Scripts de after-response para capturar IDs e validar status HTTP.
-- Casos de erro `400`, `404` e `409`.
+1. Execute **Sem token** e **Token inválido**. As duas retornam `401` com `code: UNAUTHORIZED`.
+2. Execute **Login ADMIN** e **Verificar API com token**. Espere `200` nas duas e `status: UP` na segunda.
+3. Registre e autentique os solicitantes A e B. Cada cadastro retorna `201`, perfil `SOLICITANTE` e ID da conta. Cada login retorna `200` com o JWT. Confira que os corpos de cadastro não exibem senha.
+4. Execute **Login com senha errada** e confirme `401`.
 
-Não existe arquivo separado de ambiente.
+## 02 e 03 - Administração do catálogo e dos técnicos
 
-## 1. Pré-requisitos
+1. Como ADMIN, liste os setores, liste as categorias e execute o CRUD dos registros descartáveis da pasta **02 - Catálogo ADMIN**. Criações retornam `201`, consultas, edições e exclusões retornam `200`.
+2. Execute **Solicitante sem acesso ao catálogo** para confirmar `403`.
+3. Cadastre os técnicos na pasta **03 - Técnicos** e faça os dois logins. O técnico A pertence ao setor A e o técnico B ao setor B.
+4. Execute **Editar somente o nome do técnico A**. Confira a mudança no nome e a preservação do e-mail, da matrícula e do setor. As respostas da pasta usam o DTO de usuário sem senha.
 
-- Insomnia 13 ou superior.
-- Docker e Docker Compose, ou a aplicação rodando localmente.
-- API disponível em `http://localhost:8080`.
+## 04 - Abertura e atendimento
 
-Para subir a API:
+1. Abra um chamado como solicitante A na categoria A e outro como solicitante B na categoria B. Espere `201`, status `ABERTO` e prioridade `MEDIA`.
+2. Compare **ADMIN lista todos**, **Solicitante A lista seus chamados** e **Técnico A lista chamados do seu setor**. Nos dois filtros que pedem dados fora do escopo, confira `totalElements: 0`.
+3. Tente consultar o chamado A como B. Espere `403`. A requisição de chamado inexistente retorna `404` e a abertura sem dados obrigatórios retorna `400`.
+4. Tente assumir o chamado A com o técnico B e interagir com o técnico A antes da atribuição. Ambas retornam `403`. Assuma com o técnico A e confirme `EM_ATENDIMENTO` e o ID do técnico da sessão.
+5. Tente resolver usando o técnico B e confirme `403`. Adicione uma interação como técnico A e outra como solicitante A. Espere `201` e confira o autor em cada resposta.
+6. Resolva como técnico A. O dono pode consultar o detalhe e conferir `RESOLVIDO`, a data de fechamento, a solução e as duas interações. Uma nova interação retorna `409`.
 
-```bash
-make run-dev
-```
+## 05 - Cancelamento
 
-Para recriar o banco do zero:
+1. Como solicitante A, tente cancelar o chamado que B abriu. Confirme `403`.
+2. Cancele usando o token de B. Confirme `200` e `CANCELADO`.
+3. Repita o cancelamento como B e confirme `409`.
 
-```bash
-make down-dev-vol
-make run-dev
-```
+## 06 - Transferência e desativação
 
-Acessos úteis:
+1. Crie uma categoria no setor A. Abra um chamado nela e assuma como técnico A. Transfira a categoria para o setor B como ADMIN. O detalhe deve mostrar `ABERTO` e `technicianId: null`.
+2. Assuma o chamado com o técnico B. Transfira esse técnico para o setor A como ADMIN e confirme que o chamado volta a `ABERTO` sem técnico.
+3. Abra outro chamado no setor A, assuma com o técnico A e desative o técnico como ADMIN. A resposta deve indicar `active: false`, e tanto o token anterior quanto um novo login devem retornar `401`.
+4. Consulte os chamados como solicitante A. O atendimento pendente deve estar `ABERTO` sem técnico. O chamado resolvido deve continuar com o técnico registrado no histórico.
 
-- API: `http://localhost:8080`
-- Swagger UI: `http://localhost:8080/docs`
-- OpenAPI JSON: `http://localhost:8080/v3/api-docs`
-
-Não há autenticação na API atual.
-
-## 2. Importar a coleção
-
-1. Abra o Insomnia.
-2. Clique em **Import**.
-3. Escolha **File**.
-4. Selecione `docs/insomnia/chamados.insomnia.yaml`.
-5. Confirme a importação.
-6. Verifique se a coleção `Sistema de Chamados IFRN` e o ambiente `Base Environment` foram criados.
-7. Selecione o ambiente `Base Environment`.
-
-O arquivo é autocontido: a coleção e o ambiente são importados juntos.
-
-## 3. Ambiente
-
-O ambiente `Base Environment` contém:
-
-| Variável | Valor inicial | Uso |
-|---|---:|---|
-| `base_url` | `http://localhost:8080` | Base de todas as URLs |
-| `page` | `0` | Paginação zero-based |
-| `size` | `10` | Tamanho da página; máximo 50 |
-| `sort_name` | `name,asc` | Ordenação por nome |
-| `sort_opening` | `openingDate,desc` | Ordenação por abertura |
-| `department_id` | `1` | Setor COTIC |
-| `department_id_2` | `2` | Setor MANUT |
-| `category_id` | `1` | Categoria Internet/Wi-Fi |
-| `category_id_2` | `3` | Categoria Ar-condicionado |
-| `requester_id` | `3` | José Solicitante |
-| `other_requester_id` | `4` | Ana Professora |
-| `technician_id` | `1` | João Técnico, setor 1 |
-| `technician_id_2` | `2` | Maria Manutenção, setor 2 |
-| `user_id` | `3` | Usuário usado nas buscas |
-| `status` | `ABERTO` | Filtro de status |
-| `priority` | `MEDIA` | Prioridade padrão |
-| `user_type` | `TECNICO` | Filtro de tipo de usuário |
-| `missing_id` | `999999` | Recursos inexistentes |
-
-IDs criados em tempo de execução:
-
-- `created_department_id`
-- `created_category_id`
-- `created_user_id`
-- `created_ticket_id`
-- `created_interaction_id`
-- `ticket_id`
-- `ticket_id_cancel`
-- `ticket_id_error`
-
-Os scripts de after-response atualizam essas variáveis.
-
-## 4. Dados iniciais
-
-O `V2__insert_initial_data.sql` cria os dados abaixo em um banco novo:
-
-| Recurso | ID | Descrição |
-|---|---:|---|
-| Setor | 1 | Tecnologia da Informação (`COTIC`) |
-| Setor | 2 | Manutenção de Infraestrutura (`MANUT`) |
-| Categoria | 1 | Internet/Wi-Fi — setor 1 |
-| Categoria | 2 | Projetor — setor 1 |
-| Categoria | 3 | Ar-condicionado — setor 2 |
-| Categoria | 4 | Mobiliário — setor 2 |
-| Técnico | 1 | João Técnico — setor 1 |
-| Técnico | 2 | Maria Manutenção — setor 2 |
-| Solicitante | 3 | José Solicitante |
-| Solicitante | 4 | Ana Professora |
-
-Se o banco não estiver limpo, recrie os volumes antes de executar a coleção.
-
-## 5. Estrutura da coleção
-
-| Pasta | Requisições | Conteúdo |
-|---|---:|---|
-| `00 - Health` | 1 | Verificação da API |
-| `01 - Departments` | 6 | CRUD e categorias do setor |
-| `02 - Categories` | 5 | CRUD de categorias |
-| `03 - Users` | 5 | CRUD e chamados do usuário |
-| `04 - Tickets` | 7 | Criação, listagem, busca, assign e cancel |
-| `05 - Interactions` | 2 | Interação e resolução do chamado |
-| `99 - Error Cases` | 20 | Cenários `400`, `404` e `409` |
-
-As rotas seguem o código atual, com nomes singulares:
-
-- `/department`
-- `/category`
-- `/user`
-- `/ticket`
-
-## 6. Ordem recomendada
-
-Execute primeiro o caminho feliz e deixe `99 - Error Cases` por último.
-
-1. `GET /` — confirmar que a API está no ar.
-2. `POST /department` — criar setor e capturar `created_department_id`.
-3. `POST /category` — criar categoria e capturar `created_category_id`.
-4. `POST /user` — criar usuário e capturar `created_user_id`.
-5. `POST /ticket` — criar o chamado principal e capturar `ticket_id`.
-6. `POST /ticket` — criar o chamado de cancelamento e capturar `ticket_id_cancel`.
-7. `POST /ticket` — criar o chamado de erros e capturar `ticket_id_error`.
-8. `PATCH /ticket/{id}/assign` — assumir o chamado principal.
-9. `PATCH /ticket/{id}/cancel` — cancelar o chamado de cancelamento.
-10. `POST /ticket/{id}/interaction` — registrar interação no chamado principal.
-11. `PATCH /ticket/{id}/resolve` — resolver o chamado principal.
-12. Executar `99 - Error Cases`.
-
-A resolução está na pasta `05 - Interactions` para manter a ordem
-`criar → assumir → interagir → resolver` quando a coleção for executada
-de cima para baixo.
-
-## 7. Scripts
-
-As requisições de criação salvam o `id` retornado no ambiente:
-
-- `POST /department` → `created_department_id`
-- `POST /category` → `created_category_id`
-- `POST /user` → `created_user_id`
-- `POST /ticket` → `ticket_id`, `created_ticket_id`, `ticket_id_cancel` ou `ticket_id_error`
-- `POST /ticket/{id}/interaction` → `created_interaction_id`
-
-As requisições de mudança de estado validam o corpo:
-
-- `assign` espera `EM_ANDAMENTO`.
-- `resolve` espera `RESOLVIDO`.
-- `cancel` espera `CANCELADO`.
-
-As requisições de erro validam apenas o status HTTP, porque o corpo padrão de erro do Spring pode não incluir `message`.
-
-## 8. Casos de erro incluídos
-
-Validação `400`:
-
-- Criar setor sem `name`.
-- Criar categoria sem `description`.
-- Criar usuário com matrícula fora de 7 caracteres.
-- Criar chamado sem `title`.
-- Criar interação com `text` vazio.
-
-Recurso inexistente `404`:
-
-- Buscar setor, categoria, usuário e chamado com `missing_id`.
-
-Conflito `409`:
-
-- Criar setor com sigla `COTIC`.
-- Atualizar setor 1 com sigla `MANUT`.
-- Criar categoria com nome `Internet/Wi-Fi`.
-- Criar usuário com e-mail duplicado.
-- Abrir chamado usando um técnico como solicitante.
-- Excluir o setor 1, que possui vínculos.
-- Assumir chamado com técnico de outro setor.
-- Cancelar chamado por outro solicitante.
-- Assumir chamado já resolvido.
-- Cancelar chamado já cancelado.
-- Interagir em chamado já resolvido.
-
-Os casos `409` dependem do caminho feliz já ter sido executado.
-
-## 9. Exportar ou atualizar o arquivo
-
-Se alterar a coleção no Insomnia:
-
-1. Abra o menu da **API Collection**.
-2. Escolha **Export**.
-3. Selecione **Insomnia v5 YAML**.
-4. Salve como `docs/insomnia/chamados.insomnia.yaml`.
-5. Revise o diff antes do commit.
-
-Para manter um único arquivo, não use **Git Sync**: ele grava a coleção em vários arquivos.
-
-O export de **API Collection** inclui requests, ambiente e scripts. Evite **Export all data**.
-
-## 10. Decisões e limitações conhecidas
-
-- As rotas permanecem singulares.
-- `CategoryCreateDTO` usa `department_id`; `CategoryUpdateDTO` usa `departmentId`. A coleção segue o código atual.
-- `TicketController` usa filtros em português: `setorId`, `categoriaId`, `solicitanteId`, `tecnicoId`, `dataInicio` e `dataFim`.
-- `PATCH /ticket/{id}/assign`, `resolve` e `cancel` retornam `200`, embora a anotação Swagger declare `201`. A coleção valida `200`.
-- Não existe `DELETE /user` nem `DELETE /ticket`.
-- `GET /department/{id}/category` retorna uma lista, sem paginação.
-- `CategoryService.updateById` tem um bug conhecido: busca o departamento usando o ID da categoria. A coleção usa o payload correto (`departmentId`); a correção do service fica fora do escopo.
-- O OpenAPI JSON continua disponível em `/v3/api-docs`, mas não é versionado neste repositório.
-
-## 11. Checklist
-
-- [ ] A coleção importa sem erro no Insomnia.
-- [ ] O ambiente `Base Environment` foi criado e selecionado.
-- [ ] A pasta `99 - Error Cases` contém os cenários `400`, `404` e `409`.
-- [ ] O fluxo criar → assumir → interagir → resolver funciona.
-- [ ] O fluxo de cancelamento funciona.
-- [ ] Os scripts capturam os IDs criados.
-- [ ] O arquivo `docs/insomnia/chamados.insomnia.yaml` está versionado.
-- [ ] O README aponta para a coleção.
+Para testar a expiração separadamente, use um tempo pequeno, como `JWT_EXPIRATION_SECONDS=10`, e recrie o serviço da API com o Compose. Faça login, aguarde mais de dez segundos e use o token em `GET /ticket`. A resposta esperada é `401`. Restaure o valor de desenvolvimento para continuar o roteiro.

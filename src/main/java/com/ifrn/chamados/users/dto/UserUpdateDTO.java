@@ -1,21 +1,14 @@
 package com.ifrn.chamados.users.dto;
 
-import com.ifrn.chamados.common.enums.UserType;
-
 import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
 public record UserUpdateDTO(
-    @NotBlank(message = "O nome de usuário é obrigatório")
-    String name,
-
-    @NotBlank(message = "O e-mail do usuário é obrigatório")
-    @Email(message = "O e-mail informado é inválido")
-    String email,
-    
-    @NotNull (message = "O tipo do usuário é obrigatório")
-    UserType userType,
-
-    Long departmentId
-) {} 
+    @Pattern(regexp = "(?s).*\\S.*", message = "O nome não pode ser vazio")
+    @Size(max = 255) String name,
+    @Email @Size(min = 1, max = 255) String email,
+    @Positive Long departmentId,
+    String password
+) {}

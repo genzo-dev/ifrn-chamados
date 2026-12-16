@@ -1,6 +1,5 @@
 package com.ifrn.chamados.common.exception;
 
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,6 +10,8 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -27,6 +28,16 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ProblemDetail> handleAuthentication(HttpServletRequest request) {
+        return respond(ApiErrorCode.UNAUTHORIZED, "Credenciais inválidas ou autenticação ausente.", request);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ProblemDetail> handleAccessDenied(AccessDeniedException exception, HttpServletRequest request) {
+        return respond(ApiErrorCode.FORBIDDEN, exception.getMessage(), request);
+    }
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ProblemDetail> handleApiException(ApiException exception, HttpServletRequest request) {
@@ -46,7 +57,7 @@ public class GlobalExceptionHandler {
                 errors.computeIfAbsent("_global", field -> new ArrayList<>())
                         .add(error.getDefaultMessage()));
 
-        ProblemDetail problem = problem(
+        ProblemDetail problem = ApiProblems.create(
                 ApiErrorCode.VALIDATION_ERROR,
                 "Dados inválidos ou fornecidos incorretamente.",
                 request
@@ -66,7 +77,7 @@ public class GlobalExceptionHandler {
                 errors.computeIfAbsent(violation.getPropertyPath().toString(), field -> new ArrayList<>())
                         .add(violation.getMessage()));
 
-        ProblemDetail problem = problem(
+        ProblemDetail problem = ApiProblems.create(
                 ApiErrorCode.VALIDATION_ERROR,
                 "Dados inválidos ou fornecidos incorretamente.",
                 request
@@ -141,7 +152,7 @@ public class GlobalExceptionHandler {
             DataIntegrityViolationException exception,
             HttpServletRequest request) {
 
-        log.warn("Violação de integridade dos dados", exception);
+        log.warn("Violação de integridade dos dados em {}", request.getRequestURI());
         return respond(
                 ApiErrorCode.DATA_INTEGRITY_VIOLATION,
                 "Violação de integridade dos dados.",
@@ -165,17 +176,6 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity
                 .status(HttpStatusCode.valueOf(code.getStatus()))
-                .body(problem(code, detail, request));
-    }
-
-    private ProblemDetail problem(ApiErrorCode code, String detail, HttpServletRequest request) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
-                HttpStatusCode.valueOf(code.getStatus()),
-                detail
-        );
-        problem.setTitle(code.getTitle());
-        problem.setInstance(URI.create(request.getRequestURI()));
-        problem.setProperty("code", code.name());
-        return problem;
+                .body(ApiProblems.create(code, detail, request));
     }
 }

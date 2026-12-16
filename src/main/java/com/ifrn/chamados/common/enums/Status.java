@@ -2,7 +2,7 @@ package com.ifrn.chamados.common.enums;
 
 public enum Status {
   ABERTO,
-  EM_ANDAMENTO,
+  EM_ATENDIMENTO,
   RESOLVIDO,
   CANCELADO
 }
